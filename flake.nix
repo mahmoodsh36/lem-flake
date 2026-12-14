@@ -639,7 +639,7 @@
 
           # a .app on darwin, a .desktop entry elsewhere, for one lem binary
           mkLemApp =
-            { pname, package, binary, name, desktopName }:
+            { pname, package, binary, name, desktopName, lsUIElement ? false }:
             let
               desktopItem = pkgs.makeDesktopItem {
                 inherit name desktopName;
@@ -669,6 +669,12 @@
                 mkdir -p $out/share/applications
                 cp -r ${desktopItem}/share/applications/* $out/share/applications/
                 runHook postInstall
+              '';
+              # the window belongs to another app; hide this one from the dock but keep it
+              # able to receive reopen events so it can focus that window
+              postFixup = pkgs.lib.optionalString (pkgs.stdenv.hostPlatform.isDarwin && lsUIElement) ''
+                substituteInPlace "$out/Applications/${desktopName}.app/Contents/Info.plist" \
+                  --replace-fail '</dict>' '<key>LSUIElement</key><true/></dict>'
               '';
               meta.mainProgram = binary;
             };
