@@ -665,9 +665,10 @@
               sed -i '1i(pushnew (pathname "${inputs.organ-mode}/") asdf:*central-registry* :test #'\'''equal)' lem.asd
 
               ${patchAsdfStep}
-              # the minifier picks the quotes
-              substituteInPlace ${frontendDir}/dist/assets/index.js --replace-fail \
-                'fontName:`Monospace`' 'fontName:`${if pkgs.stdenv.isLinux then "DejaVu Sans Mono" else "Menlo"}`'
+              # the minifier picks the quotes. no --replace-fail, buildASDFSystem runs this twice
+              font='fontName:"${if pkgs.stdenv.isLinux then "DejaVu Sans Mono" else "Menlo"}"'
+              sed -i "s/fontName:.Monospace./$font/" ${frontendDir}/dist/assets/index.js
+              grep -qF "$font" ${frontendDir}/dist/assets/index.js
             '';
             LEM_EXTENSION_PATHS = toString inputs.organ-mode;
           };
