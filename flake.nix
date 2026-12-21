@@ -88,6 +88,20 @@
             name = "lem-src";
             src = inputs.lem;
             inherit (extra) patches;
+            postPatch = "cp -r --no-preserve=mode ${lemFrontend}/. ${frontendDir}/dist/";
+          };
+
+          # lem commits this bundle built, so patches to its js need it built again
+          frontendDir = "frontends/server/frontend";
+          lemFrontend = pkgs.stdenvNoCC.mkDerivation {
+            name = "lem-frontend";
+            src = inputs.lem;
+            inherit (extra) patches;
+            npmRoot = frontendDir;
+            npmDeps = pkgs.importNpmLock { npmRoot = "${inputs.lem}/${frontendDir}"; };
+            nativeBuildInputs = [ pkgs.nodejs pkgs.importNpmLock.npmConfigHook ];
+            buildPhase = "npm --prefix ${frontendDir} run build";
+            installPhase = "cp -r ${frontendDir}/dist $out";
           };
           sharedLibExt = if pkgs.stdenv.isDarwin then "dylib" else "so";
 
@@ -651,11 +665,10 @@
               sed -i '1i(pushnew (pathname "${inputs.organ-mode}/") asdf:*central-registry* :test #'\'''equal)' lem.asd
 
               ${patchAsdfStep}
-            '' + (
-                if pkgs.stdenv.isLinux
-                then ''sed -i 's/fontName:"Monospace"/fontName:"DejaVu Sans Mono"/' frontends/server/frontend/dist/assets/index.js''
-                else ''sed -i 's/fontName:"Monospace"/fontName:"Menlo"/' frontends/server/frontend/dist/assets/index.js''
-              );
+              # the minifier picks the quotes
+              substituteInPlace ${frontendDir}/dist/assets/index.js --replace-fail \
+                'fontName:`Monospace`' 'fontName:`${if pkgs.stdenv.isLinux then "DejaVu Sans Mono" else "Menlo"}`'
+            '';
             LEM_EXTENSION_PATHS = toString inputs.organ-mode;
           };
 
