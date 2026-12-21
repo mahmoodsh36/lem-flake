@@ -9,8 +9,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     lem = {
-      # url = "github:mahmoodsh36/lem/organ-mode";
       url = "github:mahmoodsh36/lem";
+      flake = false;
+    };
+    # upstream's lem-darwin needs it on apple silicon
+    cl-objc = {
+      url = "github:theangelperalta/cl-objc";
+      flake = false;
+    };
+    cl-sdl3 = {
+      url = "github:aiffc/cl-sdl3";
       flake = false;
     };
     micros = {
@@ -83,7 +91,6 @@
           };
           sharedLibExt = if pkgs.stdenv.isDarwin then "dylib" else "so";
 
-          # helper for ASDF systems
           mkSimpleASDFSystem =
             {
               name,
@@ -165,18 +172,9 @@
                      :inherit-configuration)))))
           '';
 
-          # helper to generate the Lisp build script used by all variants
+          # the lisp build script of every frontend
           mkBuildScript =
-            {
-              entryPoint ? "lem:main",
-              faslTranslationPaths ? [ (toString inputs.organ-mode) ],
-            }:
-            let
-              faslTranslationForms = pkgs.lib.concatMapStringsSep "\n" (path: ''
-                (#p"${path}/**/*.*"
-                 ,(merge-pathnames "fasl-cache${path}/**/*.*" (uiop:getcwd)))'')
-                faslTranslationPaths;
-            in
+            { entryPoint ? "lem:main" }:
             pkgs.writeText "build-lem.lisp" ''
               (defpackage :nix-cl-user (:use :cl))
               (in-package :nix-cl-user)
@@ -186,13 +184,12 @@
 
               ${asdfPathHelpers}
 
-              ${pkgs.lib.optionalString (faslTranslationPaths != []) ''
-                ;; redirect selected read-only source trees to a local fasl-cache directory
-                (asdf:initialize-output-translations
-                  `(:output-translations
-                    ${faslTranslationForms}
-                    :inherit-configuration))
-              ''}
+              ;; organ-mode's source is read-only, so compile it into a local cache
+              (asdf:initialize-output-translations
+                `(:output-translations
+                  (#p"${inputs.organ-mode}/**/*.*"
+                   ,(merge-pathnames "fasl-cache${inputs.organ-mode}/**/*.*" (uiop:getcwd)))
+                  :inherit-configuration))
 
               ;; add extension paths (like organ-mode) to the registry
               (nix-cl-user::register-central-registry-spec (uiop:getenv "LEM_EXTENSION_PATHS"))
@@ -434,6 +431,52 @@
             '';
           };
 
+          cl-objc = mkSimpleASDFSystem {
+            name = "cl-objc";
+            src = inputs.cl-objc;
+            lispLibs = with lisp.pkgs; [
+              cffi
+              cffi-grovel
+              cffi-libffi
+              yacc
+              closer-mop
+              org_dot_tfeb_dot_hax
+              trivial-main-thread
+            ];
+          };
+
+          sdl3Libs = with pkgs; [ sdl3 sdl3-ttf sdl3-image ];
+
+          cl-sdl3 = lisp.buildASDFSystem {
+            pname = "cl-sdl3";
+            version = "unstable";
+            src = pkgs.applyPatches {
+              name = "cl-sdl3-src";
+              src = inputs.cl-sdl3;
+              nativeBuildInputs = [ pkgs.perl ];
+              # lem has no audio, and nixpkgs has no SDL3_mixer to load
+              postPatch = ''
+                perl -0pi -e 's/\s*\(:module "sdl-mixer"\s*:components\s*\(\(:file "package"\)\s*\(:file "lib"\)\s*\(:file "type"\)\s*\(:file "func"\)\)\)//' sdl3.asd
+              '';
+            };
+            systems = [ "sdl3" ];
+            lispLibs = with lisp.pkgs; [
+              alexandria
+              defclass-std
+              cffi-libffi
+              trivial-main-thread
+              float-features
+            ];
+            nativeLibs = sdl3Libs;
+            # it loads doc/docstrings.lisp, which fixup would move to share/doc
+            forceShare = [ "man" "info" ];
+          };
+
+          # nixpkgs' binding lists no native lib, so it cannot find libenchant
+          enchant = lisp.pkgs.enchant.overrideLispAttrs (o: {
+            nativeLibs = (o.nativeLibs or [ ]) ++ [ pkgs.enchant ];
+          });
+
           commonLispLibs =
             [
               micros
@@ -442,12 +485,15 @@
               lem-mailbox
               inputs.cltpt.packages.${pkgs.stdenv.system}.cltpt-lib
               tree-sitter-cl
+              enchant
             ]
+            ++ pkgs.lib.optionals (pkgs.stdenv.isDarwin && pkgs.stdenv.isAarch64) [ cl-objc ]
             ++ (with lisp.pkgs; [
               deploy
               iterate
               closer-mop
               trivia
+              cl-unicode
               alexandria
               trivial-gray-streams
               trivial-types
@@ -483,8 +529,6 @@
 
           ncursesLispLibs = with lisp.pkgs; [ cl-charms cl-setlocale ];
 
-          extensionPaths = pkgs.writeText "extension-paths" (toString inputs.organ-mode);
-
           lem-base = lisp.buildASDFSystem {
             pname = "lem-base";
             version = "unstable";
@@ -499,6 +543,7 @@
             buildScript = mkBuildScript { };
           };
 
+          # DYLD_LIBRARY_PATH would let nix's libpng stand in for ImageIO's libPng
           frontendInstallPhase = ''
             runHook preInstall
             mkdir -p $out/bin
@@ -506,7 +551,7 @@
             wrapProgram $out/bin/lem \
               --add-flags "--dynamic-space-size 4096 --end-runtime-options" \
               --prefix LD_LIBRARY_PATH : "$LD_LIBRARY_PATH:${treeSitterLibPath}" \
-              --prefix DYLD_LIBRARY_PATH : "$DYLD_LIBRARY_PATH"
+              --prefix DYLD_FALLBACK_LIBRARY_PATH : "$DYLD_LIBRARY_PATH:/usr/lib"
             runHook postInstall
           '';
 
@@ -520,7 +565,7 @@
                 --add-flags "--dynamic-space-size 4096 --end-runtime-options" \
                 --set LEM_EXTENSION_PATHS "${inputs.organ-mode}" \
                 --prefix LD_LIBRARY_PATH : "$LD_LIBRARY_PATH:${treeSitterLibPath}" \
-                --prefix DYLD_LIBRARY_PATH : "$DYLD_LIBRARY_PATH"
+                --prefix DYLD_FALLBACK_LIBRARY_PATH : "$DYLD_LIBRARY_PATH:/usr/lib"
             ''
             + pkgs.lib.optionalString pkgs.stdenv.isDarwin ''
               # the .app is started by launchd with a bare PATH, so re-exec once
@@ -564,17 +609,17 @@
             installPhase = frontendInstallPhase;
           });
 
-          lem-sdl2 = lem-base.overrideLispAttrs (o: {
-            pname = "lem-sdl2";
+          lem-sdl3 = lem-base.overrideLispAttrs (o: {
+            pname = "lem-sdl3";
             meta.mainProgram = "lem";
-            systems = [ "lem-sdl2" "tree-sitter-cl" "lem-tree-sitter" ];
-            lispLibs = o.lispLibs ++ (with lisp.pkgs; [
-              sdl2
-              sdl2-ttf
-              sdl2-image
-              trivial-main-thread
-            ]);
-            nativeLibs = (with pkgs; [ SDL2 SDL2_ttf SDL2_image ]) ++ [ terminal-so ] ++ treeSitterNativeLibs;
+            systems = [ "lem-sdl3" "tree-sitter-cl" "lem-tree-sitter" ];
+            lispLibs = o.lispLibs ++ [ cl-sdl3 lisp.pkgs.trivial-main-thread ];
+            nativeLibs = [ pkgs.freetype pkgs.harfbuzz terminal-so ] ++ treeSitterNativeLibs;
+            # it tries homebrew's freetype and harfbuzz before these
+            postPatch = o.postPatch + ''
+              sed -i -E 's#"(/opt/homebrew|/usr/local/opt)/[^"]*"##' \
+                frontends/sdl3/ffi-freetype.lisp frontends/sdl3/ffi-harfbuzz.lisp
+            '';
             installPhase = frontendInstallPhase;
           });
 
@@ -582,16 +627,10 @@
             pname = "lem-webview-lib";
             version = "unstable";
             src = lemSrc // { name = "lem-patched"; };
-
-            # lem-webview and lem-tree-sitter are the key systems
             systems = [ "lem-webview" "lem-tree-sitter" ];
-
-            # dependencies required by these systems
             lispLibs = commonLispLibs ++ [ cl-webview ] ++ (with lisp.pkgs; [
               float-features
               command-line-arguments
-              iterate
-              trivial-types
             ]);
 
             nativeLibs = [ c-webview terminal-so ]
@@ -603,16 +642,11 @@
                  pkgs.stdenv.cc.cc.lib  # provides libstdc++.so.6
                ];
 
-            # skip fixupPhase on darwin (patchelf not needed/available)
-            fixupPhase = pkgs.lib.optionalString pkgs.stdenv.isDarwin "";
-            dontFixup = pkgs.stdenv.isDarwin;
+            dontFixup = true;
 
-            # patch steps for the prebuilt webview build
             postPatch = ''
-              # add :nix-build features
               sed -i '1i(pushnew :nix-build *features*)' lem.asd
-
-              # add organ-mode path manually to ASDF registry so it can be found during build
+              # the default build script does not read LEM_EXTENSION_PATHS
               sed -i '1i(pushnew (pathname "${inputs.organ-mode}/") asdf:*central-registry* :test #'\'''equal)' lem.asd
 
               ${patchAsdfStep}
@@ -789,10 +823,10 @@
           lemReplEnvSetup = ''
             export LEM_LIB_PATHS="${lispLibPaths}"
             export LEM_SOURCE_DIR="''${LEM_SOURCE_DIR:-${lemSrc}/}"
-            export LEM_EXTENSION_PATHS="${extensionPaths}"
+            export LEM_EXTENSION_PATHS="${inputs.organ-mode}"
             NATIVE_PATHS=$(cat "${nativeLibPaths}" | tr '\n' ':')
             export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath lemReplNativeLibs}:$NATIVE_PATHS"
-            export DYLD_LIBRARY_PATH="$LD_LIBRARY_PATH"
+            export DYLD_FALLBACK_LIBRARY_PATH="$LD_LIBRARY_PATH:/usr/lib"
           '';
 
           lemInitFile = pkgs.writeText "lem-init.lisp" lispInitCode;
@@ -832,13 +866,7 @@
                 (sb-ext:exit :code (if (> failed 0) 1 0))))
           '';
 
-          frontends = { inherit lem-ncurses lem-sdl2 lem-webview lem-webview-lib lem-webview-app; };
-
-          devNativeLibs =
-            (with pkgs; [ ncurses SDL2 SDL2_ttf SDL2_image openssl ])
-            ++ treeSitterNativeLibs
-            ++ treeSitterGrammars
-            ++ pkgs.lib.optionals pkgs.stdenv.isLinux (with pkgs; [ webkitgtk_4_1 gtk3 ]);
+          frontends = { inherit lem-ncurses lem-sdl3 lem-webview lem-webview-lib lem-webview-app; };
 
           lem-tests-runner = pkgs.writeShellScriptBin "lem-tests" ''
             export LIBTREE_SITTER_PATH="${pkgs.tree-sitter}/lib/libtree-sitter.${sharedLibExt}"
@@ -857,7 +885,7 @@
           } // extra.packages;
 
           apps = pkgs.lib.mapAttrs (_: program: { type = "app"; inherit program; }) {
-            inherit lem-ncurses lem-sdl2 lem-webview lem-webview-app;
+            inherit lem-ncurses lem-sdl3 lem-webview lem-webview-app;
             organ-mode-tests = organ-mode-tests-runner;
             lem-tests = lem-tests-runner;
             default = lem-ncurses;
@@ -874,36 +902,6 @@
               echo "  lem-sbcl                            # SBCL with lem libs"
               echo "  (asdf:load-system \"lem-ncurses\")  # load a frontend"
               echo "  (lem:lem)                           # start lem"
-            '';
-          };
-
-          devShells.default = pkgs.mkShell {
-            packages =
-              (with pkgs; [
-                sbcl
-                sbclPackages.qlot-cli
-                gnumake
-                pkg-config
-                nodejs_22
-                perl538Packages.PLS
-                clojure
-                clojure-lsp
-                leiningen
-                babashka
-                nixfmt-rfc-style
-                direnv
-              ])
-              ++ devNativeLibs;
-
-            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath devNativeLibs;
-
-            shellHook = ''
-              if [ -f "$HOME/lem-project/tree-sitter-cl/c-wrapper/libts-wrapper.so" ]; then
-                export LD_LIBRARY_PATH="$HOME/lem-project/tree-sitter-cl/c-wrapper:$LD_LIBRARY_PATH"
-              fi
-              echo "  SBCL: $(sbcl --version)"
-              echo "  qlot install"
-              echo "  make ncurses"
             '';
           };
         };

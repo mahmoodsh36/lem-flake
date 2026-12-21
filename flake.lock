@@ -16,6 +16,38 @@
         "type": "github"
       }
     },
+    "cl-objc": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794680918,
+        "narHash": "sha256-LmuihtR/g+DpkcV/YPrzNEcZenGheOxELSEP2UzhquA=",
+        "owner": "theangelperalta",
+        "repo": "cl-objc",
+        "rev": "5b59c1643c66700e007637c658cc966b59551839",
+        "type": "github"
+      },
+      "original": {
+        "owner": "theangelperalta",
+        "repo": "cl-objc",
+        "type": "github"
+      }
+    },
+    "cl-sdl3": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1776397102,
+        "narHash": "sha256-hhTzmQuEWhSQL9oFKiO8ICgGNOpymfCwO9SJ0jDDBY8=",
+        "owner": "aiffc",
+        "repo": "cl-sdl3",
+        "rev": "47c90b54715aba23752b70d382a3eb310172cd34",
+        "type": "github"
+      },
+      "original": {
+        "owner": "aiffc",
+        "repo": "cl-sdl3",
+        "type": "github"
+      }
+    },
     "cl-webview": {
       "flake": false,
       "locked": {
@@ -108,11 +140,11 @@
     "lem": {
       "flake": false,
       "locked": {
-        "lastModified": 1795812968,
-        "narHash": "sha256-zCZpPPk2S0RV3xcSHBpSy+eV9EdfpJM1NtxcA+LX3EU=",
+        "lastModified": 1797794572,
+        "narHash": "sha256-CQKITOIMwo+zKUw6+afK6ns9vX2MCFbSzZBHI58s08s=",
         "owner": "mahmoodsh36",
         "repo": "lem",
-        "rev": "3a2f71db183c9dad6c116c4281db38723cf731e8",
+        "rev": "7152d8504b4d28eb4c360b41f035583f68af8f1c",
         "type": "github"
       },
       "original": {
@@ -203,6 +235,8 @@
     "root": {
       "inputs": {
         "async-process": "async-process",
+        "cl-objc": "cl-objc",
+        "cl-sdl3": "cl-sdl3",
         "cl-webview": "cl-webview",
         "cltpt": "cltpt",
         "flake-parts": "flake-parts",
