@@ -105,13 +105,14 @@
             };
 
           # lem runs init.lisp in a thread made by bordeaux-threads, which turns
-          # *read-eval* off, so any #. in code compiled from there fails to read.
-          # turn it back on while compiling.
+          # *read-eval* off and makes 1.0 a double, so code compiled from there fails
+          # to read #. and breaks single-float declarations. compile with the standard values.
           lispMonkeyPatches = ''
             (let ((original (symbol-function 'uiop/lisp-build:compile-file*)))
               (setf (symbol-function 'uiop/lisp-build:compile-file*)
                     (lambda (input-file &rest keys)
-                      (let ((*read-eval* t))
+                      (let ((*read-eval* t)
+                            (*read-default-float-format* 'single-float))
                         (apply original input-file keys)))))
           '';
 
