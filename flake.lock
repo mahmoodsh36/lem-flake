@@ -219,11 +219,11 @@
     "organ-mode": {
       "flake": false,
       "locked": {
-        "lastModified": 1797407265,
-        "narHash": "sha256-VB1iheJDwBpY39CZObRaGDA86PL6I4CJ+XUrChdW5Ew=",
+        "lastModified": 1797829203,
+        "narHash": "sha256-PTkxLmpWX+CNFTdxpU7RWKU1SulTDM+h+Z4tY8T7/ZE=",
         "owner": "mahmoodsh36",
         "repo": "organ-mode",
-        "rev": "dc91c99c73248db3acfcc761b18b2c1111fd50d0",
+        "rev": "6ee66735713ddefa9b28ea5c9473162805238a2e",
         "type": "github"
       },
       "original": {
