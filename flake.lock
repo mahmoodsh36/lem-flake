@@ -72,11 +72,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797404453,
-        "narHash": "sha256-KUAwQUCBHsj6Cai6Z8XoatDlBFJEmRCb8ZTt/q2t2gQ=",
+        "lastModified": 1798052639,
+        "narHash": "sha256-uDbryHt1sVnka0oTK6hNxEPG3nZQ09wp7R3lvjSuyLI=",
         "owner": "mahmoodsh36",
         "repo": "cltpt",
-        "rev": "98159076e5330dae29a1c4ca29e19c4fe3cd7a9a",
+        "rev": "31c810d10859d6a50f69552b69b78f85957de6d8",
         "type": "github"
       },
       "original": {
@@ -219,11 +219,11 @@
     "organ-mode": {
       "flake": false,
       "locked": {
-        "lastModified": 1797829203,
-        "narHash": "sha256-PTkxLmpWX+CNFTdxpU7RWKU1SulTDM+h+Z4tY8T7/ZE=",
+        "lastModified": 1798052879,
+        "narHash": "sha256-Er9LCSKN9kiJ5WGt0YSIK4F3fz8ihQnzPeZkEgzcWQw=",
         "owner": "mahmoodsh36",
         "repo": "organ-mode",
-        "rev": "6ee66735713ddefa9b28ea5c9473162805238a2e",
+        "rev": "a85e7f83a7f4dedc14d3b192e641c4796a6654fb",
         "type": "github"
       },
       "original": {
