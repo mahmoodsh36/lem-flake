@@ -140,11 +140,11 @@
     "lem": {
       "flake": false,
       "locked": {
-        "lastModified": 1797794572,
-        "narHash": "sha256-CQKITOIMwo+zKUw6+afK6ns9vX2MCFbSzZBHI58s08s=",
+        "lastModified": 1798388267,
+        "narHash": "sha256-rdP1r2ARsEQWGYhmOeqsF4/zjlxYG/oRHInUF2kmiGA=",
         "owner": "mahmoodsh36",
         "repo": "lem",
-        "rev": "7152d8504b4d28eb4c360b41f035583f68af8f1c",
+        "rev": "3b027617679a7a77415e85f3f34c8dd5391e66f2",
         "type": "github"
       },
       "original": {
