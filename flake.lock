@@ -72,11 +72,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798052639,
-        "narHash": "sha256-uDbryHt1sVnka0oTK6hNxEPG3nZQ09wp7R3lvjSuyLI=",
+        "lastModified": 1798636128,
+        "narHash": "sha256-yvLcAjM/b/u7rHSIKvIrlmf/yYV4b4aFLChJJ4QvxY8=",
         "owner": "mahmoodsh36",
         "repo": "cltpt",
-        "rev": "31c810d10859d6a50f69552b69b78f85957de6d8",
+        "rev": "7e8c311cd6732f603f7a0781e7d216086d1c9b7b",
         "type": "github"
       },
       "original": {
